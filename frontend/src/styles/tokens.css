@@ -1,0 +1,128 @@
+/* NexusBank Design System: Deep Forest + Electric Lime (dark) and Clean Mist (light) */
+
+/* ---------- DARK THEME (default) ---------- */
+:root,
+:root[data-theme='dark'] {
+    color-scheme: dark;
+
+    --bg-canvas: #07130e;
+    --bg-sidebar: #091812;
+    --bg-surface: #0f2119;
+    --bg-surface-elevated: #162e23;
+    --bg-input: #0a1812;
+    --bg-lime: #d9ff6b;
+    --bg-lime-hover: #e5ff94;
+
+    /* Text */
+    --text-primary: #f4faf6;
+    --text-secondary: #d3e6db;
+    --text-muted: #b0c9bb;
+    --text-on-lime: #07140e;
+    --text-on-lime-secondary: #1b3a29;
+    --accent-text: #d9ff6b; /* lime used as text or icon colour on a surface */
+
+    /* Semantic accents */
+    --mint: #5ef2a5;
+    --mint-bg: rgba(94, 242, 165, 0.14);
+    --mint-border: rgba(94, 242, 165, 0.38);
+
+    --coral: #ff8f8f;
+    --coral-bg: rgba(255, 128, 128, 0.16);
+    --coral-border: rgba(255, 128, 128, 0.42);
+
+    --amber: #ffd166;
+    --amber-bg: rgba(255, 209, 102, 0.15);
+    --amber-border: rgba(255, 209, 102, 0.38);
+
+    --sky: #7dd3fc;
+    --sky-bg: rgba(125, 211, 252, 0.14);
+    --sky-border: rgba(125, 211, 252, 0.36);
+
+    --lime-tint: rgba(217, 255, 107, 0.16);
+
+    --border-subtle: rgba(214, 242, 226, 0.14);
+    --border-strong: rgba(214, 242, 226, 0.26);
+    --border-lime: rgba(217, 255, 107, 0.45);
+
+    /* Surfaces & overlays */
+    --overlay-hover: rgba(255, 255, 255, 0.06);
+    --overlay-strong: rgba(255, 255, 255, 0.12);
+    --track-bg: rgba(255, 255, 255, 0.12);
+    --topbar-bg: rgba(7, 19, 14, 0.88);
+    --backdrop: rgba(3, 10, 7, 0.78);
+    --glow-a: rgba(217, 255, 107, 0.08);
+    --glow-b: rgba(94, 242, 165, 0.06);
+    --btn-dark-hover: #0d261a;
+
+    --alert-coral-text: #ffd4d4;
+    --alert-mint-text: #d6ffea;
+    --alert-amber-text: #fff1cc;
+
+    --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.35);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.6);
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 22px;
+}
+
+/* ---------- LIGHT THEME ---------- */
+:root[data-theme='light'] {
+    color-scheme: light;
+
+    --bg-canvas: #f2f6f3;
+    --bg-sidebar: #14452f; /* green sidebar in light mode */
+    --bg-surface: #ffffff;
+    --bg-surface-elevated: #eef4f0;
+    --bg-input: #f5f8f6;
+    --bg-lime: #d9ff6b;
+    --bg-lime-hover: #cdf553;
+
+    --text-primary: #0b1f16;
+    --text-secondary: #2c4637;
+    --text-muted: #4a6355;
+    --text-on-lime: #07140e;
+    --text-on-lime-secondary: #1b3a29;
+    --accent-text: #3a5600;
+
+    --mint: #08703f;
+    --mint-bg: rgba(10, 122, 69, 0.1);
+    --mint-border: rgba(10, 122, 69, 0.35);
+
+    --coral: #b42318;
+    --coral-bg: rgba(180, 35, 24, 0.09);
+    --coral-border: rgba(180, 35, 24, 0.35);
+
+    --amber: #8a5200;
+    --amber-bg: rgba(138, 82, 0, 0.1);
+    --amber-border: rgba(138, 82, 0, 0.35);
+
+    --sky: #0b6a95;
+    --sky-bg: rgba(11, 106, 149, 0.09);
+    --sky-border: rgba(11, 106, 149, 0.35);
+
+    --lime-tint: rgba(110, 160, 0, 0.14);
+
+    --border-subtle: rgba(11, 31, 22, 0.13);
+    --border-strong: rgba(11, 31, 22, 0.26);
+    --border-lime: rgba(80, 120, 0, 0.5);
+
+    --overlay-hover: rgba(11, 31, 22, 0.05);
+    --overlay-strong: rgba(11, 31, 22, 0.1);
+    --track-bg: rgba(11, 31, 22, 0.12);
+    --topbar-bg: rgba(242, 246, 243, 0.9);
+    --backdrop: rgba(10, 25, 18, 0.5);
+    --glow-a: rgba(150, 200, 40, 0.12);
+    --glow-b: rgba(10, 122, 69, 0.06);
+    --btn-dark-hover: #0d261a;
+
+    --alert-coral-text: #8f1d14;
+    --alert-mint-text: #08582f;
+    --alert-amber-text: #6b3f00;
+
+    --shadow-card: 0 8px 24px rgba(16, 40, 28, 0.09);
+    --shadow-modal: 0 24px 60px rgba(10, 30, 20, 0.28);
+}

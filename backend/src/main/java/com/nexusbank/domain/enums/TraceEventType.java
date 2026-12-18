@@ -1,0 +1,14 @@
+package com.nexusbank.domain.enums;
+
+public enum TraceEventType {
+    REQUEST_RECEIVED,
+    REQUEST_VALIDATED,
+    RISK_CHECKED,
+    AUTO_APPROVED,
+    HELD_FOR_REVIEW,
+    REVIEW_APPROVED,
+    REVIEW_REJECTED,
+    LEDGER_RECORDED,
+    NOTIFICATION_DISPATCHED,
+    FAILED
+}
