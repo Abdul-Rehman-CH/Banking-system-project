@@ -213,9 +213,5 @@ Dues are collected daily at 00:05 server time, and once at startup. Override the
 
 ## Project documentation
 
-- [`TESTING.md`](TESTING.md) — test suites, how to run them, and recorded results.
+- [`tests/TESTING.md`](TESTING.md) — test suites, how to run them, and recorded results.
 - [`docs/impl.md`](docs/impl.md) — class/function inventory, architecture, transaction flows, and design decisions.
-
-## License
-
-No license file was included in the supplied project archive. Add a license before redistributing the project.
