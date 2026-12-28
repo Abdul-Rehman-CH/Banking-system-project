@@ -2,5 +2,6 @@ package com.nexusbank.domain.enums;
 
 public enum ContributionStatus {
     PAID,
-    DUE
+    DUE,
+    PENDING_APPROVAL
 }

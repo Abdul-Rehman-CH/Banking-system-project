@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
     Home,
     ArrowLeftRight,
@@ -24,6 +24,7 @@ export function Layout({ title, subtitle, children }) {
     const location = useLocation();
     const [searchQuery, setSearchQuery] = useState('');
     const [heldCount, setHeldCount] = useState(0);
+    const [pendingDues, setPendingDues] = useState([]);
 
     useEffect(() => {
         api
@@ -31,6 +32,19 @@ export function Layout({ title, subtitle, children }) {
             .then((s) => setHeldCount(s.heldTransactionsCount || 0))
             .catch(() => {});
     }, [location.pathname]);
+
+    // Refetched on navigation, and when a Kameti payment is approved on the current page
+    useEffect(() => {
+        if (user?.role !== 'CUSTOMER') return undefined;
+        const loadDues = () =>
+            api
+                .getKameti()
+                .then((k) => setPendingDues(k.pendingApprovals || []))
+                .catch(() => {});
+        loadDues();
+        window.addEventListener('kameti-changed', loadDues);
+        return () => window.removeEventListener('kameti-changed', loadDues);
+    }, [location.pathname, user?.role]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -54,7 +68,7 @@ export function Layout({ title, subtitle, children }) {
                 { to: '/', label: 'Home', icon: Home, show: true },
                 { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, show: true },
                 { to: '/accounts', label: 'Accounts', icon: Wallet, show: role !== 'REVIEWER' },
-                { to: '/kameti', label: 'Kameti Circle', icon: Users, pill: 'UNIQUE', pillCls: 'nav-pill-lime', show: role !== 'REVIEWER' }
+                { to: '/kameti', label: 'Kameti Circle', icon: Users, pill: pendingDues.length > 0 ? String(pendingDues.length) : null, pillCls: 'nav-pill-coral', show: role !== 'REVIEWER' }
             ]
         },
         {
@@ -176,7 +190,15 @@ export function Layout({ title, subtitle, children }) {
                     </div>
                 </header>
 
-                <main className="page-content">{children}</main>
+                <main className="page-content">
+                    {pendingDues.length > 0 && location.pathname !== '/kameti' && (
+                        <div className="alert alert-amber" role="status">
+                            {pendingDues.length} Kameti payment{pendingDues.length > 1 ? 's are' : ' is'} waiting for your
+                            approval. <Link to="/kameti">Review</Link>
+                        </div>
+                    )}
+                    {children}
+                </main>
             </div>
         </div>
     );

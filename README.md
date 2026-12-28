@@ -2,7 +2,7 @@
 
 NexusBank is a full-stack banking-system **prototype** focused on secure transaction processing, explainable risk checks, transaction traceability, and a tamper-evident hash-chain ledger.
 
-It combines a React/Vite web interface with a Java 21 / Spring Boot REST API and PostgreSQL persistence. The application also includes a simulated *Kameti* (rotating savings circle) feature.
+It combines a React/Vite web interface with a Java 21 / Spring Boot REST API and PostgreSQL persistence. The application also includes simulated *Kameti* (rotating savings) groups that users can create and join.
 
 > **Important:** This is an educational/demo project, not production banking software. It does not connect to real banks, payment networks, card processors, identity providers, or notification gateways. The risk engine is rule-based, the ledger is an application-level hash chain (not a distributed blockchain), and the two-factor setting should not be interpreted as proof of a complete MFA flow.
 
@@ -20,7 +20,7 @@ It combines a React/Vite web interface with a Java 21 / Spring Boot REST API and
 - Per-transaction trace events and risk flags with human-readable reasons.
 - SHA-256 hash-chain ledger with a verification operation.
 - Admin controls for users and risk rules.
-- Kameti circle member/contribution demonstration.
+- Kameti groups: create, join, automatic or approved contributions, and rotating payouts (see [Kameti groups](#kameti-groups)).
 - Dashboard, transaction history, trace explorer, ledger verification, settings, and theme switching.
 
 ## Architecture
@@ -142,7 +142,7 @@ The controllers expose the following route groups (see each controller for exact
 | `AdminController` | `/api/admin` — risk-rule and user administration |
 | `TraceController` | `/api/trace` — inspect a transaction by identifier |
 | `LedgerController` | `/api/ledger` — list entries and verify chain |
-| `KametiController` | `/api/kameti` — circle/contribution flow |
+| `KametiController` | `/api/kameti` — list, create, join, view and pay Kameti groups |
 | `HealthController` | `/api/health` — health check |
 
 All routes other than login, registration, and the health endpoints require authentication. Some operations also require specific roles. Consult `SecurityConfig`, controller annotations, and frontend `ProtectedRoute` declarations for the actual authorization rules.
@@ -160,6 +160,44 @@ All routes other than login, registration, and the health endpoints require auth
 
 The precise implementation is in `TransferService`, `RiskEngineService`, `ReviewService`, `TraceService`, and `LedgerService`.
 
+## Kameti groups
+
+A Kameti is a rotating savings group: each cycle every member pays the same amount, and one member receives the whole pool. Turns follow join order, so the creator is paid first.
+
+### Rules
+
+- A user can **create only one group**, ever. Completing it does not allow another.
+- A user can be in **at most 8 groups at a time**, including their own. Completed groups do not count.
+- A group has 2–12 members and a monthly amount of PKR 1,000–100,000.
+- A group waits until every seat is filled. The first cycle then starts that day, and later cycles fall due monthly.
+- **Auto-pay:** a due is debited automatically if the balance, at that moment, is at least **2 × the combined monthly amount of all the user's non-completed groups** (including ones still waiting for members, and ones already paid this cycle).
+- Otherwise the due becomes **pending approval**. The user sees a notice in the app and approves it on the Kameti page. Approval only needs enough balance for that one payment.
+- A pending due stays pending until approved, even if the balance later rises.
+- Auto-pay and payouts use the member's oldest active account.
+- When all members have paid, the pool is paid to that cycle's recipient. After every member has had a turn, the group is completed.
+
+Example: a user in groups of PKR 5,000 and PKR 10,000 needs at least PKR 30,000 for a due to be auto-paid. The check is repeated for each due against the balance left after earlier debits.
+
+### API
+
+| Method and path | Purpose | Roles |
+|---|---|---|
+| `GET /api/kameti` | My groups, joinable groups, pending approvals, limits | CUSTOMER, ADMIN, AUDITOR |
+| `POST /api/kameti` | Create a group (`name`, `monthlyAmount`, `totalMembers`) | CUSTOMER |
+| `GET /api/kameti/{id}` | Group detail (members and staff only) | CUSTOMER, ADMIN, AUDITOR |
+| `POST /api/kameti/{id}/join` | Join a waiting group | CUSTOMER |
+| `POST /api/kameti/{id}/contribute` | Pay or approve a due (`requestId`, `sourceAccountId`) | CUSTOMER |
+
+Dues are collected daily at 00:05 server time, and once at startup. Override the schedule with the `nexusbank.kameti.collection-cron` property (environment variable `NEXUSBANK_KAMETI_COLLECTION_CRON`, a Spring six-field cron expression).
+
+### Prototype limitations
+
+- Members cannot leave, and groups cannot be cancelled. A group that never fills keeps occupying a slot.
+- Any customer can join any waiting group; there are no invitations or creator approval.
+- A member who never pays holds up that cycle's payout, and there are no reminders, penalties or disputes.
+- The pending notice is in-app only. Kameti payments do not go through the risk engine.
+- The seeded demo circle (`KMT-0428`) has placeholder members without logins, so it is never auto-collected and cannot complete a cycle.
+
 ## Security notes and known limitations
 
 - Passwords are encoded with BCrypt (strength 12).
@@ -171,11 +209,12 @@ The precise implementation is in `TransferService`, `RiskEngineService`, `Review
 - The hash chain can reveal many forms of accidental or unauthorized data alteration when verified, but a database administrator able to rewrite the entire chain can recompute it. Stronger audit guarantees require externally anchored checkpoints, append-only permissions, independent monitoring, and operational controls.
 - Risk rules are simple heuristics, not a trained fraud-detection model. They can produce false positives and false negatives.
 - Demo seed data is enabled by default. Review `DataSeeder` and disable it where appropriate.
-- No automated test source files were present in the supplied archive. Add unit, integration, authorization, concurrency, and migration tests before relying on the system.
+- Automated tests cover only part of the system; see [`TESTING.md`](TESTING.md).
 
 ## Project documentation
 
-- [`impl.md`](impl.md) — class/function inventory, architecture, transaction flows, and design decisions.
+- [`TESTING.md`](TESTING.md) — test suites, how to run them, and recorded results.
+- [`docs/impl.md`](docs/impl.md) — class/function inventory, architecture, transaction flows, and design decisions.
 
 ## License
 

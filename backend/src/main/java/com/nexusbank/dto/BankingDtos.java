@@ -191,7 +191,46 @@ public final class BankingDtos {
             LocalDate nextDueDate,
             String userPayoutTurn,
             String poolAccountNumber,
-            List<KametiMemberDto> members
+            List<KametiMemberDto> members,
+            String status,
+            int currentCycle
+    ) {}
+
+    public record KametiGroupDto(
+            UUID circleId,
+            String circleCode,
+            String name,
+            BigDecimal monthlyAmount,
+            int totalMembers,
+            int joinedMembers,
+            String status,
+            String creatorName,
+            LocalDate nextDueDate,
+            ContributionStatus myStatus
+    ) {}
+
+    public record KametiDueDto(
+            UUID circleId,
+            String name,
+            BigDecimal amount,
+            String cycleLabel,
+            LocalDate dueDate
+    ) {}
+
+    public record KametiOverviewDto(
+            List<KametiGroupDto> myGroups,
+            List<KametiGroupDto> openGroups,
+            List<KametiDueDto> pendingApprovals,
+            boolean canCreate,
+            int activeGroupCount,
+            int maxGroups,
+            BigDecimal autoPayThreshold
+    ) {}
+
+    public record KametiCreateRequest(
+            @NotBlank @Size(max = 120) String name,
+            @NotNull @DecimalMin("1000") @DecimalMax("100000") @Digits(integer = 6, fraction = 2) BigDecimal monthlyAmount,
+            @Min(2) @Max(12) int totalMembers
     ) {}
 
     public record KametiContributeRequest(

@@ -4,5 +4,6 @@ public enum TransactionType {
     TRANSFER,
     DEPOSIT,
     WITHDRAWAL,
-    KAMETI_CONTRIBUTION
+    KAMETI_CONTRIBUTION,
+    KAMETI_PAYOUT
 }

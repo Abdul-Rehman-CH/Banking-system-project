@@ -33,10 +33,10 @@ The browser application is a React SPA. It calls the REST API through `frontend/
 2. **Controller/service/repository separation.** Controllers are intentionally thin; services coordinate domain operations; repositories abstract persistence.
 3. **DTO boundary.** API payloads are records/classes in `dto`, rather than exposing JPA entities directly.
 4. **Stateless authentication.** A JWT is sent as a Bearer token on API requests; the backend does not maintain an HTTP session.
-5. **Database migrations own schema evolution.** Flyway runs `V1__init_schema.sql`; Hibernate uses `ddl-auto: validate`.
+5. **Database migrations own schema evolution.** Flyway runs `V1__init_schema.sql` and `V2__kameti_groups.sql`; Hibernate uses `ddl-auto: validate`.
 6. **Transactional use cases.** Money movement, review decisions, Kameti contributions, and ledger append operations use Spring transaction boundaries.
 7. **Risk checks precede money movement.** A flagged transfer is held without debiting funds, avoiding a debit-then-reversal workflow.
-8. **Deterministic account lock order.** Transfer and settlement code sorts account UUIDs before acquiring row locks to reduce deadlock risk when concurrent operations touch the same pair.
+8. **Deterministic account lock order.** Transfer, settlement and Kameti code sorts account UUIDs before acquiring row locks to reduce deadlock risk when concurrent operations touch the same pair.
 9. **Idempotency key.** `requestId` prevents a client retry from executing the same transfer twice (subject to database uniqueness/concurrency behavior).
 10. **Explainability and auditability.** Risk flags explain why a transaction was held; trace events record the lifecycle; a SHA-256 hash chain detects changes relative to the stored chain.
 
@@ -66,7 +66,7 @@ Controllers translate HTTP requests into service calls and DTO responses.
 | `AdminController` | `listRiskRules`, `updateRiskRule`, `listUsers`, `updateUser`. |
 | `TraceController` | `inspect(identifier)` — looks up transaction/trace data. |
 | `LedgerController` | `entries`, `verify`. |
-| `KametiController` | `getCircle`. |
+| `KametiController` | `getOverview`, `getCircle`, `create`, `join`, `contribute`. |
 | `HealthController` | `health`. |
 
 Controller annotations define exact route paths, HTTP verbs, validation, and role restrictions. The table summarizes operations rather than duplicating every annotation.
@@ -155,11 +155,16 @@ The genesis hash is 64 zero characters. Each entry commits to the preceding entr
 
 #### `KametiService`
 
-- `getPrimaryCircle(currentUserId)` — loads the earliest-created circle and maps it for the current user.
-- `contribute(circleId, request, principal)` — idempotency check, membership/paid-state validation, source-account ownership check, deterministic account locks, balance check, source debit/pool credit, transaction/trace/ledger creation, member status update, collected amount update, and contribution record.
-- `toDto(circle, currentUserId)` — builds member DTOs, paid count, remaining amount, progress percentage, and current user's payout label.
+- `getPrimaryCircle(currentUserId)` — dashboard summary: the user's oldest non-completed group (staff fall back to the oldest group).
+- `getOverview(principal)` — own and joinable groups, pending approvals, group count, create eligibility and auto-pay threshold.
+- `getCircle(circleId, principal)` — group detail; customers must be members.
+- `createGroup(request, principal)` — enforces the one-group and 8-group limits, opens an escrow pool account owned by an admin user, and seats the creator first.
+- `joinGroup(circleId, principal)` — checks capacity and limits; the last seat starts the group and collects cycle 1.
+- `contribute(circleId, request, principal)` — manual payment or approval, idempotent on `requestId`; may trigger the payout.
+- `processDueCycle(circleId)` — collects a cycle that has fallen due and retries any waiting payout.
+- Internals: `collect` (auto-pay rule), `pay`, `settleIfComplete` (payout, then next cycle or completion), `record` (transaction, trace, ledger, notification), `lockAccounts`.
 
-The Kameti feature models a pooled rotating savings circle. It is a project-specific demo feature; it should not be assumed to implement all legal, accounting, payout, dispute, or compliance requirements of a real financial product.
+`KametiScheduler.collectDueContributions()` runs at startup and on a daily cron, processing each active group in its own transaction. See section 5.4 for the workflow. It should not be assumed to meet the legal, accounting, dispute or compliance requirements of a real financial product.
 
 #### Other services
 
@@ -196,19 +201,19 @@ Entities are JPA persistence models. Their getters/setters and constructors are 
 | `TraceEvent` | Ordered event sequence, event type, actor identity/role, JSON details, occurrence time. |
 | `LedgerEntry` | Ledger index, transaction, canonical payload, previous/current hash, recorded time. |
 | `LedgerState` | Singleton-like ledger cursor: last index and last hash. |
-| `KametiCircle` | Circle metadata, target/monthly amounts, member count, collected amount, cycle, due date, pool account, status. `addCollected(amount)` updates collected amount. |
+| `KametiCircle` | Circle metadata, target/monthly amounts, member count, collected amount, cycle number and label, due date, pool account, creator (unique), status (`FORMING`, `ACTIVE`, `COMPLETED`). `forming`, `openCycle`, `complete` and `addCollected` change state. |
 | `KametiMember` | Circle/user association, display name, payout order/month, contribution status. `isNextPayout()` identifies the next payout member. |
 | `KametiContribution` | Contribution linking circle, member, transaction, amount, cycle, and paid time. |
 
 ### 2.6 Enums
 
 - `AccountStatus` — account lifecycle state.
-- `ContributionStatus` — contribution state.
+- `ContributionStatus` — `DUE`, `PENDING_APPROVAL` or `PAID`.
 - `ReviewDecision` — reviewer decision (`APPROVED` / `REJECTED`).
 - `RoleName` — `CUSTOMER`, `REVIEWER`, `ADMIN`, `AUDITOR`.
 - `TraceEventType` — transaction lifecycle/audit event categories.
 - `TransactionStatus` — transaction lifecycle state, including `HELD`, `RECORDED`, and `REJECTED`.
-- `TransactionType` — transaction category, including transfers and Kameti contributions.
+- `TransactionType` — transaction category, including transfers, Kameti contributions and Kameti payouts.
 - `UserStatus` — user lifecycle state.
 
 ### 2.7 DTOs
@@ -239,6 +244,10 @@ Entities are JPA persistence models. Their getters/setters and constructors are 
 - `KametiMemberDto`
 - `KametiCircleDto`
 - `KametiContributeRequest`
+- `KametiCreateRequest`
+- `KametiGroupDto`
+- `KametiDueDto`
+- `KametiOverviewDto`
 - `DashboardSummaryDto`
 
 DTOs define the API contract and keep persistence entities separate from JSON request/response structures.
@@ -270,7 +279,7 @@ Repository query details and lock annotations are authoritative in each interfac
 
 ## 3. Database design
 
-The authoritative schema is `backend/src/main/resources/db/migration/V1__init_schema.sql`. It creates the tables and constraints corresponding to users/roles, accounts, transactions, risk rules/flags, reviews, trace events, ledger state/entries, and Kameti entities.
+The authoritative schema is `backend/src/main/resources/db/migration/V1__init_schema.sql`. It creates the tables and constraints corresponding to users/roles, accounts, transactions, risk rules/flags, reviews, trace events, ledger state/entries, and Kameti entities. `V2__kameti_groups.sql` adds `creator_id` and `current_cycle` to circles, a unique creator constraint (one group per user) and a unique (circle, user) membership constraint. The 8-group limit is enforced in the service while holding a lock on the user row.
 
 Important persistence concepts:
 - UUID identifiers are used for domain records.
@@ -317,14 +326,12 @@ This prevents each page from independently constructing fetch calls and auth hea
 | Component | Responsibility |
 |---|---|
 | `Layout` | Shared application shell, navigation, search affordance, user/role presentation, and page content layout. |
-| `PageTabs` | Reusable tab navigation. |
 | `StatusBadge` | Maps domain statuses to visual labels/styles. |
 | `ThemeToggle` | Theme switch control. |
 | `ProtectedRoute` | Authentication and role gate. |
 | `SendMoneyModal` | Transfer form and submission interaction. |
 | `DepositWithdrawModal` | Deposit/withdraw form and submission interaction. |
 | `TransferParties` | Presents sender/receiver identities and transfer direction. |
-| `KametiHeader` | Kameti section header/navigation and contribution action. |
 
 ### 4.5 Pages
 
@@ -338,8 +345,8 @@ This prevents each page from independently constructing fetch calls and auth hea
 | `RiskRulesPage` | Risk rule inspection/configuration. |
 | `TraceExplorerPage` | Search by transaction/trace identifier and display trace details. |
 | `LedgerPage` | Ledger entry listing and chain verification result. |
-| `KametiPage` | Circle overview and contribution UI. |
-| `KametiMembersPage` | Member and payout-order presentation. |
+| `KametiPage` | My groups, joinable groups, create form and pending approvals (`/kameti`). |
+| `KametiGroupPage` | One group's cycle, members, payout order and payment (`/kameti/:circleId`). |
 | `UsersPage` | Admin user listing/status controls. |
 | `SettingsPage` | Password and 2FA-setting controls. |
 
@@ -350,8 +357,8 @@ This prevents each page from independently constructing fetch calls and auth hea
   - `formatDateTime(value)` — formats date/time.
   - `maskAccountNumber(value)` — masks account number for display.
   - `newUuid()` — creates a UUID used for client request identifiers.
-- `utils/useKameti.js`
-  - `useKameti()` — hook to load Kameti/circle data and account data, submit contributions, and derive current-member/contribution state.
+- `utils/useContribute.js`
+  - `useContribute(onDone)` — pays or approves a due from the primary account and signals `Layout` to refresh the pending-payment notice.
 
 ## 5. Key workflows in detail
 
@@ -427,6 +434,25 @@ Verification walks entries in order and checks:
 
 This is useful tamper-evidence within the database's trust boundary. If an attacker can rewrite all relevant rows and recompute the chain, the database alone cannot prove the historical values. An external checkpoint or independently controlled append-only log would strengthen the design.
 
+### 5.4 Kameti cycle
+
+```text
+Create group (FORMING) -> members join -> last seat filled (ACTIVE, cycle 1)
+        |
+        v
+Cycle due: for each DUE member
+   balance >= 2 x sum of monthly amounts of their non-completed groups?
+        | yes: debit member, credit pool -> PAID
+        | no : PENDING_APPROVAL -> user approves (needs balance >= amount) -> PAID
+        v
+All PAID -> pool pays the member whose turn equals the cycle number
+        |
+        +-- turns remain: reset to DUE, due date + 1 month, wait for scheduler
+        +-- last turn: COMPLETED
+```
+
+Lock order is user, circle, accounts (sorted by ID), then ledger. All accounts a step needs are locked before any ledger append. Joining the last seat and the first collection are one database transaction.
+
 ## 6. Concurrency, consistency, and money representation
 
 - Money is represented using `BigDecimal` in Java and decimal columns in SQL.
@@ -466,7 +492,7 @@ Caveats:
 
 ## 8. Suggested tests and next design improvements
 
-The supplied archive contains no test source tree. A sensible test suite should cover:
+Current tests are described in [`TESTING.md`](../TESTING.md). A fuller suite should cover:
 
 1. Authentication: valid/invalid credentials, disabled users, expired/invalid JWT, lockout expiry.
 2. Authorization: customer cannot debit another user's account, inspect unrelated traces, or access admin/reviewer endpoints.
@@ -476,7 +502,7 @@ The supplied archive contains no test source tree. A sensible test suite should 
 6. Reviews: approve/reject, repeated decision, insufficient balance at approval, concurrent review attempts.
 7. Ledger: valid chain, modified payload, modified hash, broken previous link, missing/reordered index.
 8. Concurrency: simultaneous withdrawals/transfers and opposite-direction transfers.
-9. Kameti: non-member contribution, already-paid member, insufficient funds, duplicate request, concurrent contributions.
+9. Kameti: create and join limits, last-seat race, auto-pay threshold boundary, approval, payout, completion, non-member access, duplicate request, concurrent contributions.
 10. Frontend: route role gates, API error handling, form validation, token expiry/logout, loading and empty states.
 
 Recommended architectural hardening:

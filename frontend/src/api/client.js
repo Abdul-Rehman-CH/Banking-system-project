@@ -78,5 +78,8 @@ export const api = {
     updateUser: (userId, body) => request(`/admin/users/${userId}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
     getKameti: () => request('/kameti'),
+    getKametiGroup: (circleId) => request(`/kameti/${circleId}`),
+    createKameti: (body) => request('/kameti', { method: 'POST', body: JSON.stringify(body) }),
+    joinKameti: (circleId) => request(`/kameti/${circleId}/join`, { method: 'POST' }),
     contributeKameti: (circleId, body) => request(`/kameti/${circleId}/contribute`, { method: 'POST', body: JSON.stringify(body) })
 };

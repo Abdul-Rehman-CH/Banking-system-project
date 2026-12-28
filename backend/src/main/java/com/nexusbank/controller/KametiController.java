@@ -2,6 +2,8 @@ package com.nexusbank.controller;
 
 import com.nexusbank.dto.BankingDtos.KametiCircleDto;
 import com.nexusbank.dto.BankingDtos.KametiContributeRequest;
+import com.nexusbank.dto.BankingDtos.KametiCreateRequest;
+import com.nexusbank.dto.BankingDtos.KametiOverviewDto;
 import com.nexusbank.security.SecurityUtils;
 import com.nexusbank.service.KametiService;
 import jakarta.validation.Valid;
@@ -22,8 +24,26 @@ public class KametiController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'AUDITOR')")
-    public KametiCircleDto getCircle() {
-        return kametiService.getPrimaryCircle(securityUtils.currentPrincipal().getUserId());
+    public KametiOverviewDto getOverview() {
+        return kametiService.getOverview(securityUtils.currentPrincipal());
+    }
+
+    @GetMapping("/{circleId}")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'AUDITOR')")
+    public KametiCircleDto getCircle(@PathVariable UUID circleId) {
+        return kametiService.getCircle(circleId, securityUtils.currentPrincipal());
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public KametiCircleDto create(@Valid @RequestBody KametiCreateRequest request) {
+        return kametiService.createGroup(request, securityUtils.currentPrincipal());
+    }
+
+    @PostMapping("/{circleId}/join")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public KametiCircleDto join(@PathVariable UUID circleId) {
+        return kametiService.joinGroup(circleId, securityUtils.currentPrincipal());
     }
 
     @PostMapping("/{circleId}/contribute")

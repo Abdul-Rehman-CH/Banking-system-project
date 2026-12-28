@@ -12,6 +12,9 @@ export function StatusBadge({ status }) {
         SUSPENDED: { cls: 'badge-coral', label: 'SUSPENDED' },
         FROZEN: { cls: 'badge-coral', label: 'FROZEN' },
         DUE: { cls: 'badge-amber', label: 'DUE' },
+        PENDING_APPROVAL: { cls: 'badge-coral', label: 'AWAITING APPROVAL' },
+        FORMING: { cls: 'badge-sky', label: 'WAITING FOR MEMBERS' },
+        COMPLETED: { cls: 'badge-mint', label: 'COMPLETED' },
         RISK_CHECKED: { cls: 'badge-sky', label: 'RISK CHECKED' },
         VALIDATED: { cls: 'badge-sky', label: 'VALIDATED' },
         RECEIVED: { cls: 'badge-sky', label: 'RECEIVED' }

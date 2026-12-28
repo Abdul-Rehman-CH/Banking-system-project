@@ -63,4 +63,6 @@ public class KametiMember {
     public ContributionStatus getContributionStatus() { return contributionStatus; }
     public void setContributionStatus(ContributionStatus contributionStatus) { this.contributionStatus = contributionStatus; }
     public boolean isNextPayout() { return nextPayout; }
+    public void setNextPayout(boolean nextPayout) { this.nextPayout = nextPayout; }
+    public void setPayoutMonthLabel(String payoutMonthLabel) { this.payoutMonthLabel = payoutMonthLabel; }
 }

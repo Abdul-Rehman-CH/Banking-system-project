@@ -156,7 +156,7 @@ export function HomePage() {
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Next due: {kameti.nextDueDate}
+                  Next due: {kameti.nextDueDate || 'once the group is full'}
                 </span>
                                 {user?.role !== 'REVIEWER' && (
                                     <button

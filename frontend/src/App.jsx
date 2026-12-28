@@ -10,7 +10,7 @@ import { TraceExplorerPage } from './pages/TraceExplorerPage';
 import { LedgerPage } from './pages/LedgerPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { KametiPage } from './pages/KametiPage';
-import { KametiMembersPage } from './pages/KametiMembersPage';
+import { KametiGroupPage } from './pages/KametiGroupPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { RiskRulesPage } from './pages/RiskRulesPage';
 import { UsersPage } from './pages/UsersPage';
@@ -78,10 +78,10 @@ export default function App() {
                         }
                     />
                     <Route
-                        path="/kameti/members"
+                        path="/kameti/:circleId"
                         element={
                             <ProtectedRoute roles={['CUSTOMER', 'ADMIN', 'AUDITOR']}>
-                                <KametiMembersPage />
+                                <KametiGroupPage />
                             </ProtectedRoute>
                         }
                     />

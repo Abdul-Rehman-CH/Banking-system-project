@@ -42,6 +42,15 @@ public class KametiCircle {
     @JoinColumn(name = "pool_account_id", nullable = false)
     private Account poolAccount;
 
+    /** Null for the seeded demo circle. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "creator_id")
+    private User creator;
+
+    @Column(name = "current_cycle", nullable = false)
+    private int currentCycle = 1;
+
+    /** FORMING (waiting for members), ACTIVE or COMPLETED. */
     @Column(name = "status", nullable = false, length = 24)
     private String status = "ACTIVE";
 
@@ -66,6 +75,32 @@ public class KametiCircle {
         this.createdAt = createdAt;
     }
 
+    /** A new user-created group, which stays FORMING until every seat is taken. */
+    public static KametiCircle forming(UUID id, String circleCode, String name, BigDecimal monthlyAmount,
+                                       int totalMembers, Account poolAccount, User creator, Instant createdAt) {
+        KametiCircle circle = new KametiCircle(id, circleCode, name,
+                monthlyAmount.multiply(BigDecimal.valueOf(totalMembers)), monthlyAmount, totalMembers,
+                BigDecimal.ZERO, "Waiting for members", LocalDate.now(), poolAccount, createdAt);
+        circle.creator = creator;
+        circle.status = "FORMING";
+        return circle;
+    }
+
+    public void openCycle(int cycle, LocalDate dueDate, String label) {
+        this.status = "ACTIVE";
+        this.currentCycle = cycle;
+        this.nextDueDate = dueDate;
+        this.currentCycleLabel = label;
+        this.collectedAmount = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+    }
+
+    public void complete() {
+        this.status = "COMPLETED";
+        this.currentCycleLabel = "Completed";
+    }
+
+    public User getCreator() { return creator; }
+    public int getCurrentCycle() { return currentCycle; }
     public UUID getId() { return id; }
     public String getCircleCode() { return circleCode; }
     public String getName() { return name; }
